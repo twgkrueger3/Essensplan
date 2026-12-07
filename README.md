@@ -1,17 +1,8 @@
-# Essenplan – Web-App (PWA)
-
-Web-Version der iPhone-App, Stand Version 4 (mit Tracker für Weggeworfenes). Sie liest dieselben Excel-Dateien und läuft nach der ersten Einrichtung komplett offline. Xcode braucht sie nicht, und alle 7 Tage neu installieren entfällt auch.
 
 ## Was enthalten ist
 
 Alles aus Version 1–4: Wochenablauf (Planen → Einkaufen → Vorbereiten → Woche), Pool mit Zwei-Tages-Gerichten, Haltbarkeit und Kopplungen, Gäste und Gästeprofile, Reste, Einkaufszettel mit Großeinkauf, Zwischenmahlzeiten zum Abhaken, Feedback zum Abendessen, Rezepte mit Kochmodus, Anmerkungen, Statistik „Gegessen / Laut Plan“, Rückfluss als CSV und der Tracker für Weggeworfenes mit Auswertung und Vorschlägen.
 
-**Unterschiede zur iPhone-App**
-
-- Die Kochmodus-**Timer** sind weggelassen. Die Dauer eines Schritts steht weiterhin dabei, und im Kochmodus bleibt der Bildschirm an.
-- **Löschen** per Wischen gibt es nicht. Dafür hat jede löschbare Zeile ein Papierkorb-Symbol.
-- **Korrektur:** In der iPhone-App sprang eine neue Woche sofort in die Phase „Woche“, wenn man beim Planen „Auswärts“ gewählt hat. Die Web-App bleibt in „Planen“.
-- **Neu:** Unter Einstellungen → Sicherung kannst du alle Daten als Datei exportieren und wiederherstellen.
 
 ## 1. Online stellen (GitHub Pages)
 
