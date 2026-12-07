@@ -324,3 +324,23 @@ h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
   .scroll > .sec { padding: 0; }
   .modal .sheet { width: min(640px, 100%); margin: 0 auto; }
 }
+
+/* Version 5: Packungen, Vorrat, eigenes Gericht */
+.packalts { margin-top: 8px; }
+.packalts button { flex: 0 1 auto; font-size: 13.5px; }
+.right .inline-link.small { font-size: 13.5px; margin-top: 4px; }
+.callout.col { flex-direction: column; align-items: stretch; }
+.callout .line.top { align-items: flex-start; gap: 10px; color: inherit; }
+.answer3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.answer3 button { min-height: 44px; border-radius: 10px; background: var(--card); color: var(--text); font-weight: 600; font-size: 14px; padding: 0 4px; }
+.answer3 button.destr { background: var(--guests); color: #fff; }
+.stockedit { display: flex; align-items: center; gap: 8px; flex: 1; }
+.row .stockedit { flex: none; }
+.stockedit > button:not(.secondary) { width: 40px; height: 36px; border-radius: 9px; background: var(--fill); display: grid; place-items: center; color: var(--accent); }
+.stockedit .ic { width: 18px; height: 18px; stroke-width: 2.4; }
+.stockedit .amt { min-width: 58px; text-align: center; }
+.secondary.small { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 9px; }
+.chipwrap { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 18px; background: var(--fill); color: var(--text); font-size: 14px; font-weight: 500; }
+.chip .ic { width: 15px; height: 15px; }
+.chip.on { background: var(--accent-fill); color: #fff; }

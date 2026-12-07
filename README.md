@@ -1,6 +1,6 @@
 # Essenplan – Web-App (PWA)
 
-Web-Version der iPhone-App, Stand Version 4 (mit Tracker für Weggeworfenes). Sie liest dieselben Excel-Dateien und läuft nach der ersten Einrichtung komplett offline. Xcode braucht sie nicht, und alle 7 Tage neu installieren entfällt auch.
+Web-Version der iPhone-App, Stand Version 5 (mit Tracker für Weggeworfenes, Packungen und Vorrat). Sie liest dieselben Excel-Dateien und läuft nach der ersten Einrichtung komplett offline. Xcode braucht sie nicht, und alle 7 Tage neu installieren entfällt auch.
 
 ## Was enthalten ist
 
@@ -13,6 +13,15 @@ Alles aus Version 1–4: Wochenablauf (Planen → Einkaufen → Vorbereiten → 
 - **Korrektur:** In der iPhone-App sprang eine neue Woche sofort in die Phase „Woche“, wenn man beim Planen „Auswärts“ gewählt hat. Die Web-App bleibt in „Planen“.
 - **Neu:** Unter Einstellungen → Sicherung kannst du alle Daten als Datei exportieren und wiederherstellen.
 - **Neu:** ALDI-SÜD-Angebote im Einkaufszettel (siehe Abschnitt 6).
+
+## Neu: Packungen, Vorrat und eigenes Gericht
+
+- **Einkaufszettel mit Packungen:** Die App rundet auf ganze Packungen bzw. Stücke, z. B. „gebraucht 380 g → 1 × 400 g, +20 g → Vorrat“. Passt die Packung genau, gibt es keinen Hinweis. Bei mehreren Größen wählt sie die mit dem kleinsten Überhang; „Packung ändern“ zeigt die Alternativen. Was noch im Vorrat ist, wird vorher abgezogen; was ganz reicht, steht unter „Schon im Vorrat · nicht kaufen“. Die Summe rechnet mit ganzen Packungen.
+- **Spalte „Packung (g/Stück)“** in „Nährwerte“ (ab Excel V19, Spalte U): `500` oder `500; 1000` = Packungsgrößen, `lose` = genaue Menge, `Stück 60` = einzeln kaufen, ein Stück wiegt etwa 60 g. Leer = wie bisher. Backwaren wie Brötchen stehen als einzelne Stücke. Nach dem Hochladen eines Kassenbons im Chat werden die Größen mit den Bons abgeglichen.
+- **Vorrat:** Nach „Einkauf erledigt“ kommt der Überhang aus Packungen (und beim Großeinkauf das Haltbare für die Folgewochen) in den Vorrat. Er nimmt ab, wie geplant gegessen wird; korrigiert wird nur bei Abweichungen (± oder „Aufgebraucht“). Erreichbar über „Vorrat“ im Tab Woche und auf dem Einkaufszettel. Über „Zum Vorrat hinzufügen“ lassen sich vorhandene Lebensmittel wie Reis eintragen.
+- **Abfrage bei Ablauf:** Ist etwas über der Haltbarkeit, fragt die App: „Noch gut“ (bleibt, erneute Frage nach 2 Tagen), „Verbraucht“ oder „Weggeworfen“ (landet mit Menge und Kaufdatum im Tracker). Mehrmals „Noch gut“ führt in der Auswertung zum Vorschlag „Haltbarkeit erhöhen“.
+- **Eigenes Gericht:** Neue Möglichkeit neben „Gericht aus der Bibliothek“ und „Auswärts essen“ für Gerichte, die nicht in der Excel stehen. Name, Portionen, Zutaten (zuerst aus dem Vorrat, sonst Suche). Zählt für die Nährwerte, zieht vom Vorrat ab, das geplante Gericht bleibt im Pool. Optional landet es als „Neues Gericht“ auf „Änderungen für die Excel“.
+- **Hinweis „nutzt Rest“:** Gerichte, die einen Rest verwenden, der in höchstens 3 Tagen verdirbt, sind beim Auswählen markiert.
 
 ## 1. Online stellen (GitHub Pages)
 
@@ -54,7 +63,7 @@ Die Daten liegen im Speicher der Web-App auf dem iPhone. Löschst du das Icon vo
 
 Neue Excel-Versionen importierst du wie gewohnt unter Einstellungen → Excel importieren.
 
-Wenn sich der App-Code ändert, lädst du die geänderten Dateien neu hoch und erhöhst in `sw.js` die Zeile `const VERSION = 'essenplan-web-2'` (z. B. auf `-3`). Die App holt die neue Version beim nächsten Start mit Internet.
+Wenn sich der App-Code ändert, lädst du die geänderten Dateien neu hoch und erhöhst in `sw.js` die Zeile `const VERSION = 'essenplan-web-3'` (z. B. auf `-4`). Die App holt die neue Version beim nächsten Start mit Internet.
 
 ## 6. ALDI-SÜD-Angebote
 
