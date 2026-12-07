@@ -26,16 +26,28 @@ export const ALDI_URL = 'https://www.aldi-sued.de/angebote';
 
 // Süßwaren & Co. tauchen in der Liste auf, werden aber nicht mit Zutaten abgeglichen
 // („Milch Mäuse“ ist keine Milch).
-const NO_MATCH_CATEGORY = /schokolade|pralinen|süßwaren|bonbons|kaugummi|gebäck|eis\b|desserts|wein|sekt|bier|spirituosen|erfrischungsgetränke/i;
+const NO_MATCH_CATEGORY = /schokolade|pralinen|süßwaren|bonbons|kaugummi|gebäck|eis\b|desserts|wein|sekt|bier|spirituosen|erfrischungsgetränke|getränke|fruchtsäfte/i;
 const STOP = new Set(('frisch frische frischer tk bio gehackt gerieben gemahlen ganz ganze klein kleine groß große rot rote roter grün grüne grüner gelb gelbe '
   + 'weiß weiße weißer schwarz schwarze fein feine grob natur light extra vergine dose glas packung stück scheiben würfel getrocknet geräuchert '
   + 'gekocht roh mehlig festkochend vorwiegend sorten versch oder und mit ohne für aus vom von der die das je bzw').split(' '));
+
+/** Manche Prospekt-Artikel haben keine Warengruppe – grob nach dem Namen einordnen. */
+function guessCategory(t) {
+  if (/hähnchen|huhn|pute|geflügel|ente|gans/i.test(t)) return 'Geflügel frisch';
+  if (/rind|schwein|lamm|kalb|gyros|ribs|hack|fleisch|bacon|schinken|braten|roastbeef|filet|wurst/i.test(t)) return 'Fleisch & Wurst';
+  if (/lachs|fisch|forelle|garnele|thunfisch/i.test(t)) return 'Fisch frisch';
+  if (/cola|fanta|sprite|limo|pils|bier|wasser|saft/i.test(t)) return 'Getränke';
+  return null;
+}
 
 export const offers = { data: null, loading: false, error: null };
 
 function setData(d) {
   if (!d || !Array.isArray(d.offers)) return false;
-  for (const o of d.offers) o._tokens = tokens(`${o.t} ${o.b || ''}`);
+  for (const o of d.offers) {
+    o._tokens = tokens(`${o.t} ${o.b || ''}`);
+    if (!o.c) o.c = guessCategory(o.t);
+  }
   offers.data = d;
   return true;
 }
@@ -80,9 +92,12 @@ function wordMatch(ing, off) {
   if (ing === off || stem(ing) === stem(off)) return true;
   return rawMatch(ing, off) || rawMatch(stem(ing), stem(off));
 }
+// Im Deutschen bestimmt der letzte Wortteil, was etwas ist: „Hirtenkäse“ ist Käse, „Apfelsaft“ kein Apfel.
+// Vorne passende Wörter zählen deshalb nur mit einer Form-Endung wie „Lachsfilet“.
+const FORM_ENDINGS = /^(filet|filets|steak|steaks|würfel|scheiben|stücke|brust|brüste|keule|keulen|schenkel|flügel|portion|portionen|kerne|sticks|streifen|hack|geschnetzeltes)$/;
 function rawMatch(ing, off) {
   if (ing.length >= 4 && off.endsWith(ing) && off.length - ing.length >= 3) return true;
-  return ing.length >= 5 && off.startsWith(ing);
+  return ing.length >= 4 && off.startsWith(ing) && FORM_ENDINGS.test(off.slice(ing.length));
 }
 
 /** Angebote, die zwischen heute und dem Ende der Einkaufswoche gelten. */
