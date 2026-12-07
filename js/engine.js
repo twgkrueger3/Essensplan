@@ -129,12 +129,61 @@ export class Calculator {
 
 export const recipeTotal = r => r.components.reduce((s, c) => s + c.amount, 0);
 
+// ---------------- Packungen ----------------
+
+/** Rundet eine benötigte Menge auf ganze Packungen bzw. Stücke.
+ *  Liefert {buy, label, extra, alts:[{label, buy, extra}], idx, packed}. */
+export function packPlan(ing, need, choice = 0) {
+  const pieces = ing?.countsInPieces ?? false;
+  const pack = ing?.pack ?? null;
+  const exact = { buy: need, label: Fmt.amount(need, pieces), extra: 0, alts: [], idx: 0, packed: false };
+  if (!(need > 0) || !pack || pack.k === 'loose') return exact;
+  if (pack.k === 'piece') {
+    let n;
+    if (pieces || !(pack.weight > 0)) n = Math.ceil(need - 1e-6);
+    else {
+      const x = need / pack.weight;
+      n = Math.max(1, x - Math.floor(x) <= 0.1 ? Math.floor(x) : Math.ceil(x));
+    }
+    const buy = pieces || !(pack.weight > 0) ? n : n * pack.weight;
+    return { buy, label: `${n} Stück`, extra: Math.max(0, buy - need), alts: [], idx: 0, packed: true, pieceWeight: pack.weight };
+  }
+  const sizes = pack.sizes.slice(0, 3);
+  const combos = [];
+  const walk = (i, counts) => {
+    if (i === sizes.length) {
+      const total = counts.reduce((a, n, k) => a + n * sizes[k], 0);
+      if (total >= need - 1e-6 && total > 0) combos.push({ counts: [...counts], total, n: counts.reduce((a, b) => a + b, 0) });
+      return;
+    }
+    const max = Math.min(40, Math.ceil(need / sizes[i]) + 1);
+    for (let c = 0; c <= max; c++) { counts[i] = c; walk(i + 1, counts); }
+  };
+  walk(0, []);
+  combos.sort((a, b) => (a.total - b.total) || (a.n - b.n));
+  const seen = new Set(), alts = [];
+  for (const c of combos) {
+    const label = c.counts.map((n, k) => n ? `${n} × ${Fmt.amount(sizes[k], pieces)}` : '').filter(Boolean).reverse().join(' + ');
+    if (seen.has(label)) continue;
+    // keine überflüssige Packung, und bei gleicher Menge nur die Variante mit weniger Packungen
+    if (c.counts.some((n, k) => n > 0 && c.total - sizes[k] >= need - 1e-6)) continue;
+    if (alts.some(x => x.total === c.total)) continue;
+    seen.add(label);
+    alts.push({ label, buy: c.total, extra: c.total - need, total: c.total, n: c.n });
+    if (alts.length >= 3) break;
+  }
+  if (!alts.length) return exact;
+  const idx = Math.min(choice || 0, alts.length - 1);
+  return { buy: alts[idx].buy, label: alts[idx].label, extra: alts[idx].extra, alts, idx, packed: true };
+}
+
 // ---------------- Wochenzustand ----------------
 
 export function newWeekState(startKey, season, weekNumber) {
   return {
     startDate: startKey, season, weekNumber, choices: {}, cooked: [], guests: {}, checked: [], bulkShopping: false,
-    phase: null, plannedAway: [], prepDone: [], snackEaten: [], feedback: {}, extraRest: {}, checkedDates: {}
+    phase: null, plannedAway: [], prepDone: [], snackEaten: [], feedback: {}, extraRest: {}, checkedDates: {},
+    customDishes: {}, packChoice: {}, shopCommit: null
   };
 }
 
@@ -162,7 +211,21 @@ export class PlanEngine {
 
   get entries() { return this.template?.pool ?? []; }
   entry(id) { return this.entries.find(e => e.id === id) ?? null; }
-  dish(id) { return this.library.dishes[id] ?? null; }
+  dish(id) {
+    if (typeof id === 'string' && id.startsWith('custom:')) return this.customDish(id.slice(7));
+    return this.library.dishes[id] ?? null;
+  }
+
+  /** Eigenes Gericht (nicht in der Excel) als Gericht mit Mengen pro Portion. */
+  customDish(id) {
+    const cd = (this.state.customDishes || {})[id];
+    if (!cd) return null;
+    const p = cd.portions > 0 ? cd.portions : 1;
+    return {
+      id: 'custom:' + id, name: cd.name, note: null, seasons: [], batchDays: 1, leftoverFactor: 0, custom: true,
+      items: cd.items.map(i => ({ name: i.name, key: i.key, amount: i.amount / p }))
+    };
+  }
   dishFor(e) { return this.library.dishes[e.dishID] ?? null; }
   choice(day) { return this.state.choices[day] ?? null; }
 
@@ -325,6 +388,11 @@ export class PlanEngine {
     const c = this.choice(day);
     if (!c) return { k: 'open' };
     if (c.t === 'out') return { k: 'out' };
+    if (c.t === 'custom') {
+      const d = this.customDish(c.id);
+      if (!d) return { k: 'open' };
+      return { k: 'cook', dish: d, entry: null, portions: this.state.customDishes[c.id].portions || 1 };
+    }
     if (c.t === 'joker') {
       const d = this.dish(c.id);
       if (!d) return { k: 'open' };
@@ -619,7 +687,7 @@ export class PlanEngine {
         nutrients: this.calc.dishNutrients(lo.dish, lo.factor), origin: 'rest', originText: restLabel });
     }
     const extra = this.state.extraRest[day];
-    const ed = extra && this.library.dishes[extra.dishID];
+    const ed = extra && this.dish(extra.dishID);
     if (extra && ed) {
       out.push({ id: `${day}|extra`, name: extra.dishName, amountText: Fmt.amount(extra.grams, false),
         nutrients: this.calc.dishNutrients(ed, extra.portionShare), origin: 'rest', originText: restLabel });
