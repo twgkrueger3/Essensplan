@@ -2,6 +2,7 @@
 import { store } from './instance.js';
 import { ui, VIEWS, act, render, pop, closeModal, setRender, paint, resetHandlers, installEvents, esc, icon, navBtn } from './ui.js';
 import './views-week.js';
+import './offers.js';
 import { excelInput, restoreInput, requestWakeLock } from './views-other.js';
 
 const root = document.getElementById('app');

@@ -1,10 +1,10 @@
 // Offline-Cache. Bei einem Update der App VERSION erhöhen.
-const VERSION = 'essenplan-web-1';
+const VERSION = 'essenplan-web-2';
 const CDN = 'https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js';
 const FILES = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/app.js', './js/ui.js', './js/model.js', './js/xlsx.js', './js/importer.js', './js/engine.js',
-  './js/store.js', './js/instance.js', './js/views-week.js', './js/views-other.js', CDN
+  './js/store.js', './js/instance.js', './js/views-week.js', './js/views-other.js', './js/offers.js', CDN
 ];
 
 self.addEventListener('install', e => {
