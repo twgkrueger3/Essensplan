@@ -80,6 +80,7 @@ export function parseExcel(buffer, fileName) {
   const cVeg = col('vegetarisch', 'N'), cPlant = col('pflanze', 'O'), cFiber = col('ballaststoffe', 'P');
   const cCat = col('kategorie', 'Q'), cFree = col('freier zucker', 'R');
   const cBasis = Object.entries(columns).find(([k]) => k.startsWith('bezug'))?.[1] ?? 'S';
+  const cPack = Object.entries(columns).find(([k]) => k.startsWith('packung'))?.[1] ?? null;
 
   // Selbstgemachte Rezepte (zweite Tabelle mit „Einzel Name“)
   const recipes = {};
@@ -127,7 +128,8 @@ export function parseExcel(buffer, fileName) {
       key, name, pricePer100: nutrition.number(cPrice, r), per100,
       category: nutrition.text(cCat, r) || 'Sonstiges', plantValue: nutrition.number(cPlant, r) ?? 0,
       vegetarian: yesNo(cVeg), containsGluten: yesNo(cGluten), shelfLifeDays: shelfLife[key] ?? null,
-      countsInPieces: pieces, hasNutrition: per100.kcal > 0 || per100.protein > 0
+      countsInPieces: pieces, hasNutrition: per100.kcal > 0 || per100.protein > 0,
+      pack: cPack ? parsePack(nutrition.text(cPack, r)) : null
     };
   }
 
@@ -330,6 +332,21 @@ function readCouplings(wb) {
     result.push({ followName: nameKey(follow), baseIngredient: nameKey(base), sourceNames: sources, maxGap: Math.max(1, gap != null ? Math.trunc(gap) : 2) });
   }
   return result;
+}
+
+/** Spalte „Packung (g/Stück)“: „500“ oder „500; 1000“ = Packungsgrößen, „lose“ = genaue Menge,
+ *  „Stück 60“ = einzeln kaufen, ein Stück wiegt etwa 60 g. Leer = wie bisher die genaue Menge. */
+export function parsePack(text) {
+  const t = nameKey(text || '');
+  if (!t) return null;
+  if (t.startsWith('lose')) return { k: 'loose' };
+  const piece = /st(ü|u)ck|einzeln/.exec(t);
+  if (piece) {
+    const n = /(\d+(?:[.,]\d+)?)/.exec(t);
+    return { k: 'piece', weight: n ? Number(n[1].replace(',', '.')) : null };
+  }
+  const sizes = t.split(/[;\/+]|\s+und\s+/).map(x => Number(x.replace(/[^\d.,]/g, '').replace(',', '.'))).filter(v => v > 0);
+  return sizes.length ? { k: 'sizes', sizes: [...new Set(sizes)].sort((a, b) => a - b) } : null;
 }
 
 export function emptyLibrary() {
