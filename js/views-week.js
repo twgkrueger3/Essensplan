@@ -112,19 +112,19 @@ function planPhase(start, e) {
 
 function shopPhase(start, e) {
   const s = e.state;
-  const bulk = store.bulkWeeks(s);
-  const sections = e.shoppingList(bulk);
+  const { sections, fromStock, bulk } = store.shoppingPlan(start, e);
   const all = sections.flatMap(x => x.lines);
   const checkedCount = all.filter(l => s.checked.includes(l.key)).length;
   const total = all.reduce((a, l) => a + l.cost, 0);
   const hide = !!ui.hideChecked;
+  const overhang = all.filter(l => !l.pieces).reduce((a, l) => a + (l.pack.extra || 0), 0);
 
   let body = section({
     body: `<div class="pad">
       <div class="line top"><div class="grow"><h2>Einkaufszettel</h2><div class="sub">Woche ${s.weekNumber}${bulk.length ? ' · Großeinkauf' : ''}</div></div>
-      <div class="right"><div class="h3 num">${Fmt.euro(total)}</div><div class="cap">geschätzt</div></div></div>
+      <div class="right"><div class="h3 num">${Fmt.euro(total)}</div><div class="cap">ganze Packungen</div></div></div>
       ${progress(checkedCount, Math.max(all.length, 1))}
-      <div class="cap">${checkedCount} von ${all.length} erledigt · sortiert nach Laufweg</div></div>`
+      <div class="cap">${checkedCount} von ${all.length} erledigt · sortiert nach Laufweg · Vorrat ist abgezogen</div></div>`
       + switchRow('Abgehakte ausblenden', hide, on => { ui.hideChecked = on; render(); })
   });
 
@@ -135,10 +135,29 @@ function shopPhase(start, e) {
       header: esc(sec.category),
       body: lines.map(l => {
         const checked = s.checked.includes(l.key);
-        return row(`${checkIcon(checked)}<div class="grow"><div class="${checked ? 'strike muted' : ''}">${esc(l.name)}</div><div class="cap1">${esc([...l.sources].sort().join(', '))}</div></div>
-          <div class="right ${checked ? 'muted' : ''}">${l.amount > 0 ? `<div class="num">${Fmt.amount(l.amount, l.pieces)}</div>` : ''}${l.untracked ? `<div class="cap">${l.amount > 0 ? '+ nach Bedarf' : 'nach Bedarf'}</div>` : ''}</div>`,
-          { a: act(() => store.toggleShoppingItem(start, l.key)), cls: 'top', label: l.name });
+        const pk = l.pack;
+        const info = [];
+        if (l.amount > 0 && (pk.packed || l.inStock > 0)) info.push(`gebraucht ${Fmt.amount(l.amount, l.pieces)}`);
+        if (l.inStock > 0) info.push(`${Fmt.amount(l.inStock, l.pieces)} im Vorrat`);
+        if (pk.pieceWeight && !l.pieces) info.push(`Stück à ~${Fmt.number(pk.pieceWeight)} g`);
+        const open = ui.packOpen === l.key && pk.alts.length > 1;
+        let right = '';
+        if (l.amount > 0) right += `<div class="num">${esc(pk.label)}</div>`;
+        if (pk.extra > 0.5) right += `<div>${badge(`+${Fmt.amount(pk.extra, l.pieces)} → Vorrat`, 'var(--blue)')}</div>`;
+        if (l.untracked) right += `<div class="cap">${l.amount > 0 ? '+ nach Bedarf' : 'nach Bedarf'}</div>`;
+        if (pk.alts.length > 1 && !checked) right += `<button class="inline-link small" data-a="${act(() => { ui.packOpen = open ? null : l.key; render(); })}">${open ? 'fertig' : 'Packung ändern'}</button>`;
+        let inner = `${checkIcon(checked)}<div class="grow"><div class="${checked ? 'strike muted' : ''}">${esc(l.name)}</div><div class="cap1">${esc([...l.sources].sort().join(', '))}</div>${info.length ? `<div class="cap">${esc(info.join(' · '))}</div>` : ''}`;
+        if (open) inner += `<div class="quick packalts">${pk.alts.map((a, i) => `<button class="${i === pk.idx ? 'on' : ''}" data-a="${act(() => store.setPackChoice(start, l.key, i))}">${esc(a.label)}${a.extra > 0.5 ? ` (+${Fmt.amount(a.extra, l.pieces)})` : ''}</button>`).join('')}</div>`;
+        inner += `</div><div class="right ${checked ? 'muted' : ''}">${right}</div>`;
+        return row(inner, { a: act(() => store.toggleShoppingItem(start, l.key)), cls: 'top', label: l.name });
       }).join('')
+    });
+  }
+
+  if (fromStock.length) {
+    body += section({
+      header: 'Schon im Vorrat · nicht kaufen',
+      body: fromStock.map(l => row(`${icon('bag', 'accent')}<div class="grow"><div>${esc(l.name)}</div><div class="cap">gebraucht ${Fmt.amount(l.amount, l.pieces)} · ${Fmt.amount(l.inStock, l.pieces)} im Vorrat</div></div><span class="semi accent small">reicht</span>`)).join('')
     });
   }
 
@@ -148,17 +167,19 @@ function shopPhase(start, e) {
       const open = sec.lines.filter(l => !s.checked.includes(l.key));
       if (!open.length) continue;
       out.push(sec.category.toUpperCase());
-      for (const l of open) out.push(`– ${l.name}: ${l.amount > 0 ? Fmt.amount(l.amount, l.pieces) : 'nach Bedarf'}`);
+      for (const l of open) out.push(`– ${l.name}: ${l.amount > 0 ? l.pack.label : 'nach Bedarf'}`);
       out.push('');
     }
     shareText(out.join('\n'), 'Einkaufszettel');
   };
   body += section({
-    body: linkRow('Liste teilen', 'share', act(shareList))
+    body: linkRow('Vorrat ansehen', 'bag', act(() => push('stock', {})))
+      + linkRow('Liste teilen', 'share', act(shareList))
       + linkRow('Alle Haken entfernen', 'undo', act(() => { if (confirm('Alle Haken auf dem Einkaufszettel entfernen?')) store.updateWeek(start, x => { x.checked = []; x.checkedDates = {}; }); }), { destructive: true })
   });
   const hasPrep = e.prepTasks().length > 0;
-  return { body, bottom: nextStepBar('Einkauf erledigt', null, () => store.setPhase(start, hasPrep ? PHASE.prep : PHASE.week), 'check') };
+  const note = overhang > 0.5 ? `Danach im Vorrat: ${Fmt.amount(overhang, false)} Überhang aus Packungen` : null;
+  return { body, bottom: nextStepBar('Einkauf erledigt', note, () => store.setPhase(start, hasPrep ? PHASE.prep : PHASE.week), 'check') };
 }
 
 // ----- Schritt 3: Vorbereiten -----
@@ -206,6 +227,7 @@ export function hintBanner(note) {
 
 /** Dezente Links zu Rezept und Anmerkungen. */
 export function recipeLinks(dish, portions = 1) {
+  if (dish.custom) return '';
   const steps = stepsFor(store.library, dish);
   let out = '';
   if (steps.length) {
@@ -236,6 +258,21 @@ export function cookedRow(start, e, day) {
   return linkRow('Als gekocht markieren', 'check', act(openFeedback));
 }
 
+/** Hinweis, wenn ein Gericht Vorrat aufbraucht. */
+export function restBadge(dish) {
+  const hits = store.stockHits(dish);
+  return hits.length ? badge(`nutzt Rest: ${hits.slice(0, 2).join(', ')}`, 'var(--blue)', 'bag') : '';
+}
+
+/** Einstieg in den Vorrat, mit Abfrage bei abgelaufenen Lebensmitteln. */
+export function stockEntrySection() {
+  const prompts = store.stockPrompts();
+  const count = store.stockNow().length;
+  let body = row(`${icon('bag')}<span class="grow">Vorrat</span><span class="muted small">${count ? `${count} Lebensmittel` : 'leer'}</span>${prompts.length ? badge(`${prompts.length} abgelaufen`, 'var(--guests)', 'clock') : ''}`,
+    { a: act(() => push('stock', {})), chevron: true, cls: 'link' });
+  return section({ body });
+}
+
 export function wasteEntrySection() {
   return section({
     body: linkRow('Weggeworfen erfassen', 'trash', act(() => openModal('wastePick'))),
@@ -263,6 +300,7 @@ function cookWeek(pg, start, e, isCurrentWeek, onPlanNext) {
     return `<button class="${d === day ? 'sel' : ''} ${d === todayIndex ? 'today' : ''}" data-a="${act(() => select(d))}" aria-label="${WEEKDAY_LONG[d]}"><span>${WEEKDAY_SHORT[d]}</span><i>${st}</i></button>`;
   }).join('')}</div>`;
   let body = section({ body: `<div class="pad tight">${strip}</div>` });
+  body += stockEntrySection();
 
   // Abendessen
   const di = e.dinner(day);
@@ -273,17 +311,17 @@ function cookWeek(pg, start, e, isCurrentWeek, onPlanNext) {
     if (!options.length) dinner += row('<span class="muted">Keine Gerichte mehr im Pool.</span>');
     for (const o of options) {
       const fr = e.freshness(o.dish, todayIndex), cp = e.couplingStatus(o.dish, day);
-      const badges = [o.entry.days === 2 ? badge('2 Abende', 'var(--accent)', 'layers') : '', freshnessBadge(fr), couplingBadge(cp)].join('');
+      const badges = [o.entry.days === 2 ? badge('2 Abende', 'var(--accent)', 'layers') : '', freshnessBadge(fr), couplingBadge(cp), restBadge(o.dish)].join('');
       dinner += row(`<div class="col"><b class="${o.available ? '' : 'muted'}">${esc(o.dish.name)}</b>${badges.trim() ? `<div class="badges">${badges}</div>` : ''}${o.blocked ? `<div class="cap red">${esc(o.blocked)}</div>` : ''}</div>`,
         { a: act(() => store.setWeek(start, e.choosing(o.entry, day))), disabled: !o.available, label: o.dish.name });
     }
-    dinner += linkRow('Bibliothek oder auswärts', 'more', act(() => openModal('dishPicker', { startKey: Cal.key(start), day })));
+    dinner += linkRow('Bibliothek, eigenes Gericht oder auswärts', 'more', act(() => openModal('dishPicker', { startKey: Cal.key(start), day })));
   } else if (di.k === 'cook') {
     const { dish, entry, portions } = di;
     const badges = [
       entry?.days === 2 ? badge('2 Abende', 'var(--accent)', 'layers') : '',
       dish.leftoverFactor > 0 ? badge('Rest eingeplant', 'var(--guests)', 'bag') : '',
-      !entry ? badge('Bibliothek', 'var(--purple)') : '',
+      !entry ? (dish.custom ? badge('Eigenes Gericht', 'var(--purple)', 'edit') : badge('Bibliothek', 'var(--purple)')) : '',
       Math.abs(portions - 1) > 0.01 ? badge(`${Fmt.factor(portions)} Portionen`, 'var(--guests)', 'users') : ''
     ].join('');
     dinner += row(`<div class="col"><h3 class="h3">${esc(dish.name)}</h3>${badges ? `<div class="badges">${badges}</div>` : ''}<div class="cap">Zutaten &amp; Mengen ansehen</div></div>`,
@@ -375,7 +413,7 @@ VIEWS.day = pg => {
     const { dish, entry, portions } = di;
     const badges = [
       entry?.days === 2 ? badge('2 Tage', 'var(--blue)', 'layers') : '',
-      !entry ? badge('Bibliothek', 'var(--purple)') : '',
+      !entry ? (dish.custom ? badge('Eigenes Gericht', 'var(--purple)', 'edit') : badge('Bibliothek', 'var(--purple)')) : '',
       dish.leftoverFactor > 0 ? badge('Rest eingeplant', 'var(--guests)') : '',
       !e.state.cooked.includes(day) ? freshnessBadge(e.freshness(dish, todayIndex)) : ''
     ].join('');
@@ -452,7 +490,7 @@ VIEWS.dishPicker = pg => {
   if (!options.length) rows += row('<span class="muted">Der Pool dieser Woche ist aufgebraucht. Wähle ein Gericht aus der Bibliothek.</span>');
   for (const o of options) {
     const preview = e.dayNutrients(day, o.dish);
-    const badges = [o.entry.days === 2 ? badge('2 Tage', 'var(--blue)', 'layers') : '', freshnessBadge(e.freshness(o.dish, todayIndex)), o.plannedThisDay ? badge('laut Excel heute', 'var(--gray)') : ''].join('');
+    const badges = [o.entry.days === 2 ? badge('2 Tage', 'var(--blue)', 'layers') : '', freshnessBadge(e.freshness(o.dish, todayIndex)), o.plannedThisDay ? badge('laut Excel heute', 'var(--gray)') : '', restBadge(o.dish)].join('');
     rows += row(`<div class="col"><b class="${o.available ? '' : 'muted'}">${esc(o.dish.name)}</b>${badges.trim() ? `<div class="badges">${badges}</div>` : ''}${o.blocked ? `<div class="cap red">${esc(o.blocked)}</div>` : `<div class="cap num">Tag gesamt: ${Fmt.number(preview.kcal)} kcal · ${Fmt.number(preview.protein)} g Protein</div>`}</div>`,
       { a: act(() => { store.setWeek(start, e.choosing(o.entry, day)); closeModal(); }), disabled: !o.available });
   }
@@ -460,6 +498,7 @@ VIEWS.dishPicker = pg => {
   body += section({
     header: 'Andere Möglichkeiten',
     body: row(`${icon('library')}<span class="grow">Gericht aus der Bibliothek</span>`, { a: act(() => push('libraryPicker', { startKey: pg.p.startKey, day, season: e.state.season })), chevron: true, cls: 'link' })
+      + row(`${icon('edit')}<div class="grow"><div>Eigenes Gericht</div><div class="cap">steht nicht in der Excel, ausnahmsweise gekocht</div></div>`, { a: act(() => push('customDish', { startKey: pg.p.startKey, day })), chevron: true, cls: 'link' })
       + linkRow('Auswärts essen', 'walk', act(() => { store.setWeek(start, e.choosingEatenOut(day)); closeModal(); }))
   });
   return { title, left: navBtn('Abbrechen', act(closeModal)), body };
