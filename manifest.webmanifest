@@ -1,0 +1,10 @@
+{
+  "name": "Essenplan",
+  "short_name": "Essenplan",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#2E6A4C"
+}
